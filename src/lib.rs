@@ -142,16 +142,12 @@ fn view(home: &Home, cx: &mut Cx<Home>) -> El {
             .child(clock(&home.date, 19., 0xececf0))
             .child(clock(&home.time, 25., 0xfafafa)),
     );
-    let mut apps = row()
-        .absolute(0., 372.)
-        .size(1280., 190.)
-        .center_y()
-        .gap(23.);
-    apps = if home.pins.len() > 4 {
-        apps.scroll_x().px(32.)
+    let (tile_w, tile_h, gap) = if home.pins.len() >= 5 {
+        (208., 124., 24.)
     } else {
-        apps.center()
+        (243., 145., 23.)
     };
+    let mut apps = row().center_y().gap(gap);
     let mut tools = row().absolute(0., 578.5).size(1280., 52.).center().gap(14.);
     let labels = TOOLS
         .into_iter()
@@ -171,7 +167,7 @@ fn view(home: &Home, cx: &mut Cx<Home>) -> El {
             tile = tile.border(1., Color::srgb(0x323236));
         }
         if i >= TOOLS.len() {
-            tile = tile.size(243., 145.).min_w(243.).radius(21.);
+            tile = tile.size(tile_w, tile_h).min_w(tile_w).radius(21.);
             if selected {
                 tile = tile.scale(1.065).paint_order(1);
             }
@@ -179,7 +175,7 @@ fn view(home: &Home, cx: &mut Cx<Home>) -> El {
                 Some(banner) => {
                     let inset = if selected { 5. } else { 1. };
                     tile.child(
-                        el().size(243. - 2. * inset, 145. - 2. * inset)
+                        el().size(tile_w - 2. * inset, tile_h - 2. * inset)
                             .radius(21. - inset)
                             .pixels(banner),
                     )
@@ -205,6 +201,12 @@ fn view(home: &Home, cx: &mut Cx<Home>) -> El {
             );
         }
     }
+    let viewport = row().absolute(56., 372.).size(1168., 190.).center_y();
+    let apps = if home.pins.len() > 5 {
+        viewport.scroll_x().scroll_margin(16.).child(apps.px(16.))
+    } else {
+        viewport.center().child(apps)
+    };
     let scale = (w / 1280.).min(h / 720.);
     let mut root = el().w_full().h_full().fill(Color::BLACK).child(
         screen
