@@ -1,0 +1,24 @@
+[package]
+name = "nako-launcher"
+version = "0.2.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b", default-features = false, features = ["embedded-fonts"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[profile.dev]
+debug = 0
+
+# Use the toolkit's own text, window and GPU patches.
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
