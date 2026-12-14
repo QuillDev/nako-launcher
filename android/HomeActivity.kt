@@ -32,7 +32,7 @@ class HomeActivity : RuneActivity() {
     }
 
     private external fun setClock(date: String, time: String)
-    private external fun setPins(labels: Array<String>)
+    private external fun setPins(labels: Array<String>, packages: Array<String>, removable: BooleanArray)
     private external fun setImage(slot: Int, width: Int, height: Int, rgba: ByteArray)
 
     // Only a stopped activity returning to the screen starts another visit.
@@ -113,7 +113,8 @@ class HomeActivity : RuneActivity() {
         val order = prefs.getString("pins", null)?.split(',') ?: defaults
         val byPackage = apps.associateBy { it.pkg }
         favorites = order.mapNotNull { byPackage[it] }
-        setPins(favorites.map { it.label }.toTypedArray())
+        setPins(favorites.map { it.label }.toTypedArray(), favorites.map { it.pkg }.toTypedArray(),
+            BooleanArray(favorites.size) { favorites[it].removable })
         favorites.forEachIndexed { slot, app ->
             val banner = runCatching { app.info.activityInfo.loadBanner(packageManager) }.getOrNull()
                 ?: return@forEachIndexed
@@ -124,6 +125,19 @@ class HomeActivity : RuneActivity() {
         }
     }
 
+    // Rune already moved the banners. Keep launch slots in sync without reloading them.
+    fun savePins(order: String) {
+        val byPackage = favorites.associateBy { it.pkg }
+        favorites = order.split(',').mapNotNull { byPackage[it] }
+        prefs.edit().putString("pins", order).apply()
+    }
+
+    fun uninstallPin(pkg: String) {
+        if (favorites.any { it.pkg == pkg && it.removable }) runeView.post { uninstall(pkg) }
+    }
+
+    private fun uninstall(pkg: String) = open(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)))
+
     private fun showApps() {
         if (dialog != null) return
         val apps = installedApps()
@@ -133,9 +147,7 @@ class HomeActivity : RuneActivity() {
             if (!pins.remove(pkg)) pins.add(pkg)
             prefs.edit().putString("pins", pins.joinToString(",")).apply()
             refreshPins(apps)
-        }, { pkg ->
-            open(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)))
-        }).also {
+        }, ::uninstall).also {
             it.setOnDismissListener { dialog = null }
             it.show()
         }

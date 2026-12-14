@@ -2,10 +2,13 @@ use rune::{App, AppSpec, Color, Cx, El, Pixels, TextStyle, el, row, text};
 
 #[cfg(target_os = "android")]
 mod android;
+mod edit;
 
 const TOOLS: [&str; 4] = ["HDMI 1", "HDMI 2", "Apps", "Settings"];
 
 struct Pin {
+    pkg: String,
+    removable: bool,
     label: String,
     banner: Option<Pixels>,
 }
@@ -13,15 +16,27 @@ struct Pin {
 #[derive(Default)]
 struct Home {
     selected: usize,
+    pressed: Option<std::time::Instant>,
+    edit: Option<edit::Edit>,
     wallpaper: Option<Pixels>,
     pins: Vec<Pin>,
     date: String,
     time: String,
 }
 
-fn button(index: usize, label: &str) -> El {
+impl Home {
+    fn tile_key(&self, index: usize) -> String {
+        if index < TOOLS.len() {
+            format!("tile{index}")
+        } else {
+            self.pins[index - TOOLS.len()].pkg.clone()
+        }
+    }
+}
+
+fn button(home: &Home, index: usize, label: &str) -> El {
     row()
-        .key(format!("tile{index}"))
+        .key(home.tile_key(index))
         .role("button")
         .label(label)
         .focusable(true)
@@ -29,14 +44,18 @@ fn button(index: usize, label: &str) -> El {
         .center()
         .shadow(3., 12., Color::BLACK.alpha(0.13))
         .on_focus_change(move |home: &mut Home, focused, tx| {
-            if focused {
+            if focused && home.edit.is_none() && index < TOOLS.len() + home.pins.len() {
+                home.pressed = None;
                 home.selected = index;
                 if index >= TOOLS.len() {
-                    tx.scroll_into_view(format!("tile{index}"));
+                    tx.scroll_into_view(home.tile_key(index));
                 }
             }
         })
-        .on_press(move |_: &mut Home| {
+        .on_press(move |home: &mut Home| {
+            if home.edit.is_some() {
+                return;
+            }
             #[cfg(target_os = "android")]
             android::launch(index);
         })
@@ -101,6 +120,8 @@ fn view(home: &Home, cx: &mut Cx<Home>) -> El {
     let mut screen = el()
         .size(1280., 720.)
         .directional_focus()
+        .on_key_preview(Home::key)
+        .on_key_up(Home::release)
         .fill(Color::srgb(0x09090b));
     if let Some(wall) = &home.wallpaper {
         screen = screen.pixels(wall);
@@ -139,7 +160,10 @@ fn view(home: &Home, cx: &mut Cx<Home>) -> El {
         let selected = i == home.selected;
         let ink = Color::srgb(if selected { 0x09090b } else { 0xeeeef1 });
         let surface = Color::srgb(if selected { 0xfafafa } else { 0x1c1924 });
-        let mut tile = button(i, label).fill(surface);
+        let mut tile = button(home, i, label).fill(surface);
+        if home.edit.is_some() && !selected {
+            tile = tile.opacity(0.54);
+        }
         if selected {
             tile = tile.autofocus();
         }
@@ -149,7 +173,7 @@ fn view(home: &Home, cx: &mut Cx<Home>) -> El {
         if i >= TOOLS.len() {
             tile = tile.size(243., 145.).min_w(243.).radius(21.);
             if selected {
-                tile = tile.scale(1.065);
+                tile = tile.scale(1.065).paint_order(1);
             }
             tile = match &home.pins[i - TOOLS.len()].banner {
                 Some(banner) => {
@@ -182,22 +206,23 @@ fn view(home: &Home, cx: &mut Cx<Home>) -> El {
         }
     }
     let scale = (w / 1280.).min(h / 720.);
-    el().w_full().h_full().fill(Color::BLACK).child(
+    let mut root = el().w_full().h_full().fill(Color::BLACK).child(
         screen
             .absolute((w - 1280.) / 2., (h - 720.) / 2.)
             .scale(scale)
             .child(apps)
             .child(tools),
-    )
+    );
+    if let Some(menu) = home.menu() {
+        root = root.child(menu);
+    }
+    root
 }
 
 pub fn start() {
-    let app = App::new(AppSpec::new(
-        "nako launcher",
-        (1280., 720.),
-        Home::default,
-        view,
-    ));
+    let mut spec = AppSpec::new("nako launcher", (1280., 720.), Home::default, view);
+    spec.poll = Some(Home::poll_hold);
+    let app = App::new(spec);
     #[cfg(target_os = "android")]
     android::connect(app.handle());
     app.run();
