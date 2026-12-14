@@ -10,6 +10,10 @@ launch, or hold OK to pin or unpin. Installed banners appear on Home with
 app names as a fallback. For non-system apps, Uninstall opens Android’s
 confirmation screen. Back closes the menu without changing anything.
 
+Hold OK on a pinned app to pick it up. Left and Right swap it with a
+neighbor. Press OK to save or Back to cancel. Press Down for Unpin or,
+when available, Uninstall.
+
 Opening the app cold or returning after it stopped picks another wallpaper.
 The clock, focus and Apps dialog leave it alone. The last wallpaper
 name and ordered list of pinned packages are saved locally.
