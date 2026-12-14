@@ -1,0 +1,7 @@
+/target/
+*.jpg
+*.jpeg
+*.png
+*.apk
+*.keystore
+*.jks
