@@ -9,6 +9,7 @@ const HOLD: Duration = Duration::from_millis(500);
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
     Move,
+    AppInfo,
     Unpin,
     Uninstall,
 }
@@ -87,7 +88,8 @@ impl Home {
             }
             Key::Down => {
                 edit.action = match edit.action {
-                    Action::Move => Action::Unpin,
+                    Action::Move => Action::AppInfo,
+                    Action::AppInfo => Action::Unpin,
                     _ if pin.removable => Action::Uninstall,
                     _ => Action::Unpin,
                 }
@@ -95,6 +97,7 @@ impl Home {
             Key::Up => {
                 edit.action = match edit.action {
                     Action::Uninstall => Action::Unpin,
+                    Action::Unpin => Action::AppInfo,
                     _ => Action::Move,
                 }
             }
@@ -122,6 +125,11 @@ impl Home {
                             TOOLS.len() + original.min(self.pins.len() - 1)
                         };
                         tx.focus(self.tile_key(self.selected), true);
+                    }
+                    Action::AppInfo => {
+                        #[cfg(target_os = "android")]
+                        super::android::app_info(&pin.pkg);
+                        self.move_pin(original, tx);
                     }
                     Action::Uninstall => {
                         #[cfg(target_os = "android")]
@@ -176,12 +184,13 @@ impl Home {
         let mut menu = col()
             .key("pin-options")
             .anchored(&pin.pkg, Side::Top, Align::Center, 18.)
-            .size(282., if pin.removable { 137. } else { 76. })
+            .size(282., if pin.removable { 198. } else { 137. })
             .radius(23.)
             .border(1., Color::srgb(0x3d3947))
             .fill(Color::srgb(0x1c1924))
             .center()
             .gap(5.)
+            .child(option(Action::AppInfo, "App info", &INFO))
             .child(option(Action::Unpin, "Unpin from home", &PIN));
         if pin.removable {
             menu = menu.child(option(Action::Uninstall, "Uninstall", &TRASH));
@@ -190,6 +199,11 @@ impl Home {
     }
 }
 
+const INFO: Icon = Icon {
+    name: "info",
+    view: 24.,
+    body: r#"<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11V16M12 8V8.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>"#,
+};
 const PIN: Icon = Icon {
     name: "pin",
     view: 24.,
