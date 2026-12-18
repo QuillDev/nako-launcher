@@ -8,17 +8,10 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b", default-features = false, features = ["embedded-fonts"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "38930dac18a800d439a2930659fc28f73a8eeced", default-features = false, features = ["embedded-fonts", "uber-shaders", "layer-effects", "retained-paint", "partial-damage", "cpu-boot", "desktop-shell", "text-edit", "text-selection", "virtual-list", "animated", "svg-raster", "wgsl-compiler", "metal-wgsl-compiler", "macos-standard-menus", "spellcheck", "devtools"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 
 [profile.dev]
 debug = 0
-
-# Use the toolkit's own text, window and GPU patches.
-[patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
