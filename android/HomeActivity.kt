@@ -132,6 +132,10 @@ class HomeActivity : RuneActivity() {
         prefs.edit().putString("pins", order).apply()
     }
 
+    fun appInfo(pkg: String) {
+        runeView.post { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))) }
+    }
+
     fun uninstallPin(pkg: String) {
         if (favorites.any { it.pkg == pkg && it.removable }) runeView.post { uninstall(pkg) }
     }
@@ -147,7 +151,7 @@ class HomeActivity : RuneActivity() {
             if (!pins.remove(pkg)) pins.add(pkg)
             prefs.edit().putString("pins", pins.joinToString(",")).apply()
             refreshPins(apps)
-        }, ::uninstall).also {
+        }, ::appInfo, ::uninstall).also {
             it.setOnDismissListener { dialog = null }
             it.show()
         }

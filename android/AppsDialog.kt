@@ -38,6 +38,7 @@ class AppsDialog(
     private val pins: List<String>,
     private val launch: (String) -> Unit,
     private val toggle: (String) -> Unit,
+    private val appInfo: (String) -> Unit,
     private val uninstall: (String) -> Unit,
 ) : Dialog(host, android.R.style.Theme_Material_NoActionBar_Fullscreen) {
     private val scale = host.resources.displayMetrics.widthPixels / 1280f
@@ -187,11 +188,15 @@ class AppsDialog(
         anchor = row
         val actions = panel(10, 22)
         menu = actions
+        actions.addView(option("App info", R.drawable.info) {
+            dismiss()
+            appInfo(app.pkg)
+        }, MATCH_PARENT, px(56))
         val pinned = app.pkg in pins
         actions.addView(option(if (pinned) "Unpin from home" else "Pin to home", R.drawable.pin) {
             toggle(app.pkg)
             closeOptions()
-        }, MATCH_PARENT, px(56))
+        }, LinearLayout.LayoutParams(MATCH_PARENT, px(56)).apply { topMargin = px(5) })
         if (app.removable) {
             actions.addView(option("Uninstall", R.drawable.trash) {
                 dismiss()
@@ -200,7 +205,7 @@ class AppsDialog(
         }
         val pos = IntArray(2)
         row.getLocationInWindow(pos)
-        val height = px(if (app.removable) 137 else 76)
+        val height = 2 * px(10) + actions.childCount * px(56) + (actions.childCount - 1) * px(5)
         root.addView(actions, FrameLayout.LayoutParams(px(265), height).apply {
             leftMargin = px(898)
             topMargin = (pos[1] - px(9)).coerceIn(0, (root.height - height).coerceAtLeast(0))
@@ -243,8 +248,13 @@ class AppsDialog(
         val actions = menu ?: return super.dispatchKeyEvent(event)
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_LEFT -> if (event.action == KeyEvent.ACTION_UP) closeOptions()
-            KeyEvent.KEYCODE_DPAD_UP -> actions.getChildAt(0).requestFocus()
-            KeyEvent.KEYCODE_DPAD_DOWN -> actions.getChildAt(actions.childCount - 1).requestFocus()
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    val step = if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
+                    val next = actions.indexOfChild(actions.focusedChild) + step
+                    actions.getChildAt(next.coerceIn(0, actions.childCount - 1)).requestFocus()
+                }
+            }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true
                 return super.dispatchKeyEvent(event)
