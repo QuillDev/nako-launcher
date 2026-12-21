@@ -20,6 +20,9 @@ mkdir -p "$work"/{assets,res/drawable-xhdpi,apk/lib/armeabi-v7a}
 cp -r android/res/. "$work/res/"
 python3 android/art.py "${ART_DIR:?Set ART_DIR to your wallpaper directory}" "$work"
 
+if [[ -z ${CI:-} && -z ${RUSTC_WRAPPER+x} ]] && command -v kache >/dev/null; then
+    export RUSTC_WRAPPER=kache
+fi
 cargo build --locked --target "$target"
 rune=$(cargo metadata --format-version 1 --locked --filter-platform "$target" |
     jq -r '.packages[] | select(.name == "rune") | .manifest_path')
