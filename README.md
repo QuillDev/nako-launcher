@@ -20,6 +20,8 @@ name and ordered list of pinned packages are saved locally.
 
 ## Local debug build
 
+For native iteration on x86-64 Linux, use `nako-cargo build --locked` with [nako-cargo](https://github.com/QuillDev/nako/blob/develop/clients/README.md#run-locally) on `PATH` for Cranelift and Kache. The ARMv7 APK build keeps LLVM and uses Kache when installed.
+
 Linux x86-64, Rust with `rustup target add armv7-linux-androideabi`, JDK 21,
 Kotlin 2.2, jq, zip, Python with Pillow 10.1+, and the Android SDK (platform
 36, build-tools 36.0.0, NDK 29.0.14206865). Set `ANDROID_HOME` to the SDK.
