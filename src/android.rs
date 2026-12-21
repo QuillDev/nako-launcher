@@ -49,6 +49,10 @@ pub fn save(pins: &[Pin]) {
     send("savePins", &order.join(","));
 }
 
+pub fn app_info(pkg: &str) {
+    send("appInfo", pkg);
+}
+
 pub fn uninstall(pkg: &str) {
     send("uninstallPin", pkg);
 }

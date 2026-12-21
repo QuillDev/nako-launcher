@@ -6,13 +6,14 @@ Use the D-pad and OK to open apps, HDMI inputs or Settings. HDMI needs a
 matching numbered input label and a TV app that handles passthrough links.
 
 Open Apps to browse or search the TV apps Android exposes. Press OK to
-launch, or hold OK to pin or unpin. Installed banners appear on Home with
+launch, or hold OK for App info, pin or unpin. Installed banners appear on Home with
 app names as a fallback. For non-system apps, Uninstall opens Android’s
 confirmation screen. Back closes the menu without changing anything.
 
 Hold OK on a pinned app to pick it up. Left and Right swap it with a
-neighbor. Press OK to save or Back to cancel. Press Down for Unpin or,
-when available, Uninstall.
+neighbor. Press OK to save or Back to cancel. Press Down for App info,
+Unpin or, when available, Uninstall. App info opens the selected app’s
+Android settings, where you can choose Force stop when available.
 
 Opening the app cold or returning after it stopped picks another wallpaper.
 The clock, focus and Apps dialog leave it alone. The last wallpaper
