@@ -1,0 +1,6 @@
+/// What the remote does on Home, apart from Android so it can be tested on its own.
+Package {
+    name: "home"
+    caps: []
+    deps: [Dep { name: "ui", allow_ffi: true }]
+}

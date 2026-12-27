@@ -1,0 +1,17 @@
+/// The home screen. The activity in android/ supplies apps, pictures and the clock.
+Package {
+    name: "launcher"
+    version: "0.3.0"
+    ffi: Ffi {
+        symbols: ["Java_moe_quill_nativeui_BloodView_*", "uname"]
+        common: Link { libs: ["nako_native", "android", "log", "dl"], lib_dirs: ["build/lib"] }
+    }
+    deps: [
+        Dep { name: "home" }
+        Dep { name: "android_view", allow_ffi: true }
+        Dep { name: "nako.native", allow_ffi: true }
+        Dep { name: "nako.ui", allow_ffi: true }
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.app", allow_ffi: true }
+    ]
+}

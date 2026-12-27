@@ -1,0 +1,84 @@
+/// Connects Home to the window and to the activity.
+namespace launcher
+
+@derive(Copy)
+pub enum Msg { Ready, Key { key: ui.KeyIn, repeat: bool }, KeyUp { key: ui.KeyIn }, Held }
+
+/// The first byte says what the activity sent: C clock, P pins, I picture, F font file.
+fn text_of(bytes: [u8]) -> str { std.text.from_utf8_lossy(bytes) }
+fn read_pins(text: str) -> Vec<home.Pin> {
+    let out: Vec<home.Pin> = []
+    for line in text.split("\n") {
+        let parts = line.split("\t")
+        if parts.len() == 3 { out.push(home.Pin { pkg: parts[0].clone(), removable: parts[1] == "1", label: parts[2].clone() }) }
+    }
+    out
+}
+fn order(h: home.Home) -> str { std.text.join([p.pkg.clone() for p in h.pins], ",") }
+
+fn ask(h: home.Home, a: home.Ask) needs { std.Unsafe, android_view.Bridge } {
+    let line = match a {
+        .Launch { slot } => "launch\t$slot"
+        .Save => "save\t${order(h)}"
+        .AppInfo { pkg } => "info\t$pkg"
+        .Uninstall { pkg } => "uninstall\t$pkg"
+        .Back => "back\t"
+    }
+    let _ = android_view.send(std.bytes.of_str(line).view_of())
+}
+
+fn start() needs { std.Unsafe, android_view.Bridge, nako.native.Window } {
+    let r = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer r.close()
+    let h = home.Home {}
+    let asked: Vec<home.Ask> = []
+    let ready = false
+    while r.next(mut h, { h, mut sh => sh.window(ui.app.MAIN, "Home", 1280.0, 720.0) }, { _, h, mut v => draw(h, mut v) }, { _, mut h, move msg, mut cmds => update(mut h, msg, mut cmds, mut asked) }) {
+        if !ready { ready = true; let _ = r.send(mut h, ui.app.MAIN, .Ready) { mut h, move m, mut cmds => update(mut h, m, mut cmds, mut asked) } }
+        for a in asked { ask(h, a) }
+        asked.clear()
+        while android_view.receive() is .Some(bytes) {
+            take(mut h, mut r, bytes)
+            r.invalidate(ui.app.MAIN)
+        }
+    }
+}
+
+fn update(mut h: home.Home, msg: Msg, mut cmds: ui.Cmds<Msg>, mut asked: Vec<home.Ask>) {
+    let now = std.perf.now_ns()
+    let a: Option<home.Ask> = match msg {
+        .Ready => { cmds.focus(ui.key("home")); .None }
+        .Held => { let _ = h.hold(now); .None }
+        .KeyUp { key } => h.release(key, now)
+        .Key { key, repeat } => {
+            let out = h.key(key, repeat, now)
+            if h.pressed == now { cmds.after(std.time.Duration { ns: home.HOLD_NS.to_i64() }, .Held) }
+            out
+        }
+    }
+    if move a is .Some(one) { asked.push(move one) }
+}
+
+fn take(mut h: home.Home, mut r: ui.app.Runner<ui.app.Main, Msg>, bytes: [u8]) needs { nako.native.Window } {
+    if bytes.len() == 0 { return }
+    let body = bytes[1..bytes.len()]
+    if bytes[0] == 'F' {
+        r.font(INTER, text_of(body))
+    } else if bytes[0] == 'C' {
+        let parts = text_of(body).split("\n")
+        if parts.len() == 2 { h.date = parts[0].clone(); h.time = parts[1].clone() }
+    } else if bytes[0] == 'P' {
+        // The kit keeps a picture until it is released.
+        let _ = r.with_window(ui.app.MAIN) { mut w => for p in h.pins { w.release_image(ui.ImageId { raw: p.picture }) } }
+        h.set_pins(read_pins(text_of(body)))
+    } else if bytes[0] == 'I' && body.len() > 5 {
+        let slot = body[0].to_u64()
+        let (w, tall) = (body[1].to_u64() * 256 + body[2].to_u64(), body[3].to_u64() * 256 + body[4].to_u64())
+        let px = body[5..body.len()]
+        if px.len() != w * tall * 4 || (slot != 255 && slot >= h.pins.len()) { return }
+        let old = if slot == 255 { h.wallpaper } else { h.pins[slot].picture }
+        let id: u32 = 0
+        let _ = r.with_window(ui.app.MAIN) { mut win => id = win.replace_image(ui.ImageId { raw: old }, px, w, tall).raw }
+        if slot == 255 { h.wallpaper = id } else { h.pins[slot].picture = id }
+    }
+}

@@ -1,0 +1,3 @@
+[submodule "blood/native"]
+	path = blood/native
+	url = https://github.com/QuillDev/nako-native.git
