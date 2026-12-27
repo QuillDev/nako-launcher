@@ -1,0 +1,160 @@
+/// Draws Home in the 1280 by 720 design. The activity sets the scale.
+namespace launcher
+
+/// Inter SemiBold, which the activity unpacks.
+const INTER: u8 = ui.FACE_USER
+const LIGHT: u32 = 0xfafafa
+const DARK: u32 = 0x100e15
+const PANEL: u32 = 0x1c1924
+const PIN: str = "M11.5 3L21 12.5M13 5L8.5 9.5H5L4 10.5L13.5 20L14.5 19V15.5L19 11M9 15L3 21"
+const TRASH: str = "M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17"
+const INFO: str = "M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2M12 11V16M12 8V8.1"
+
+fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+fn at(p: home.Place) -> ui.Box { ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: p.x, top: p.y, right: 0.0, bottom: 0.0 } } }
+fn sized(w: f32, h: f32, style: ui.StyleId) -> ui.Box { ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, style } }
+
+fn words(mut v: ui.View<Msg>, text: str, p: home.Place, size: f32, face: u8, ink: ui.Color, align: ui.TextAlign) {
+    let line = size * 1.5
+    let _ = v.paint_text(text, ui.PaintText { at: ui.Rect.new(p.x, p.y + (p.h - line) / 2.0, p.w, line), color: ink, font: ui.Font.aligned(size, face, align) })
+}
+fn block(mut v: ui.View<Msg>, x: f32, y: f32, w: f32, h: f32, radius: f32, fill: ui.Color) {
+    let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(x, y, w, h), fill, radius })
+}
+fn outline(mut v: ui.View<Msg>, x: f32, y: f32, w: f32, h: f32, radius: f32, line: f32, ink: ui.Color) {
+    let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(x, y, w, h), fill: ui.Color.clear(), radius, border_w: line, border_color: ink })
+}
+fn stroke(mut c: ui.canvas.Ctx, x0: f32, y0: f32, x1: f32, y1: f32, width: f32, ink: ui.Color) {
+    c.line(ui.canvas.Pt.new(x0, y0), ui.canvas.Pt.new(x1, y1), ui.canvas.StrokeStyle { width, ink, caps: 1 })
+}
+fn symbol(mut v: ui.View<Msg>, path: str, x: f32, y: f32, size: f32, ink: ui.Color) {
+    v.col("symbol", at(home.Place { x, y, w: size, h: size })) { mut v =>
+        v.canvas_static("lines", ui.Size { w: size, h: size }) { mut c =>
+            let k = size / 24.0
+            for s in nako.ui.path_segments(path) { stroke(mut c, s.x0 * k, s.y0 * k, s.x1 * k, s.y1 * k, 2.0 * k, ink) }
+        }
+    }
+}
+fn tool_icon(mut v: ui.View<Msg>, i: u64, x: f32, y: f32, ink: ui.Color, surface: ui.Color) {
+    if i < 2 {
+        outline(mut v, x + 1.0, y + 2.0, 22.0, 16.0, 3.0, 2.0, ink)
+        words(mut v, "${i + 1}", home.Place { x: x + 1.0, y: y + 2.0, w: 22.0, h: 16.0 }, 10.0, INTER, ink, .Center)
+        block(mut v, x + 11.0, y + 18.0, 2.0, 3.0, 0.0, ink)
+        block(mut v, x + 7.0, y + 20.0, 10.0, 2.0, 1.0, ink)
+    } else if i == 2 {
+        for dx in [2.0f32, 13.0] { for dy in [2.0f32, 13.0] { outline(mut v, x + dx, y + dy, 9.0, 9.0, 2.5, 1.8, ink) } }
+    } else {
+        block(mut v, x + 3.0, y + 3.0, 18.0, 18.0, 9.0, ink)
+        block(mut v, x + 8.0, y + 8.0, 8.0, 8.0, 4.0, surface)
+        v.col("gear", at(home.Place { x, y, w: 24.0, h: 24.0 })) { mut v =>
+            v.canvas_static("teeth", ui.Size { w: 24.0, h: 24.0 }) { mut c =>
+                for k in 0..8u64 {
+                    let (s, o) = std.f32.sin_cos(k.to_f32() * 0.785398)
+                    stroke(mut c, 12.0 + 7.5 * o, 12.0 + 7.5 * s, 12.0 + 10.5 * o, 12.0 + 10.5 * s, 3.0, ink)
+                }
+            }
+        }
+    }
+}
+
+fn tool(mut v: ui.View<Msg>, h: home.Home, i: u64) {
+    let p = home.tool_place(i)
+    let on = h.selected == i
+    let (ink, surface) = if on { (rgb(0x09090b), rgb(LIGHT)) } else { (rgb(0xeeeef1), rgb(PANEL)) }
+    let look = v.style(ui.Style {
+        bg: .Some(surface), radius: 26.0, border_w: if on { 0.0 } else { 1.0 }, border: .Some(rgb(0x323236))
+        opacity: if h.edit.is_some() { 0.54 } else { 1.0 }, shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.13
+    })
+    v.col_at("tool", i, at(p)) { mut v => v.stack("face", sized(p.w, p.h, look)) { mut v =>
+        let left: f32 = 21.5
+        words(mut v, home.TOOLS[i], home.Place { x: left + 35.0, y: 0.0, w: p.w, h: p.h }, 20.0, INTER, ink, .Left)
+        tool_icon(mut v, i, left, 14.0, ink, surface)
+    } }
+}
+
+fn tile(mut v: ui.View<Msg>, h: home.Home, i: u64, scroll: f32) {
+    let on = h.selected == home.TOOLS.len() + i
+    let rest = home.pin_place(h.pins.len(), i)
+    let pin = h.pins[i]
+    let x = std.f32.round(v.spring(pin.pkg, rest.x, ui.motion.SWIFT)) - scroll
+    let k: f32 = if on { 1.065 } else { 1.0 }
+    let (w, tall) = (rest.w * k, rest.h * k)
+    let p = home.Place { x: x - (w - rest.w) / 2.0, y: rest.y - (tall - rest.h) / 2.0, w, h: tall }
+    let (ink, surface) = if on { (rgb(0x09090b), rgb(LIGHT)) } else { (rgb(0xeeeef1), rgb(PANEL)) }
+    let look = v.style(ui.Style {
+        bg: .Some(surface), radius: 21.0 * k, border_w: if on { 0.0 } else { 1.0 }, border: .Some(rgb(0x323236))
+        opacity: if h.edit.is_some() && !on { 0.54 } else { 1.0 }, shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.13
+    })
+    if p.x + w <= 0.0 { return }
+    // Padding can't be negative, so a tile leaving on the left hangs from its right edge.
+    let room = ui.Box { w: .Fixed { pt: p.x + w }, h: .Fixed { pt: p.y + tall }, justify: .End, pad: ui.Insets { left: 0.0, top: p.y, right: 0.0, bottom: 0.0 } }
+    v.row(pin.pkg, room) { mut v => v.stack("face", sized(w, tall, look)) { mut v =>
+        if pin.picture == 0 {
+            words(mut v, pin.label, home.Place { x: 0.0, y: 0.0, w, h: tall }, 32.0 * k, INTER, ink, .Center)
+            return
+        }
+        let inset = if on { 5.0 * k } else { 1.0 }
+        let own = home.Place { x: inset, y: inset, w: w - 2.0 * inset, h: tall - 2.0 * inset }
+        let round = v.style(ui.Style { radius: 21.0 * k - inset, clip_children: true })
+        v.col("inside", at(own)) { mut v => v.stack("clip", sized(own.w, own.h, round)) { mut v =>
+            v.image("banner", ui.Size { w: own.w, h: own.h }, ui.ImageId { raw: pin.picture })
+        } }
+    } }
+}
+
+fn menu(mut v: ui.View<Msg>, h: home.Home, own: home.Edit) {
+    let p = h.place(h.selected)
+    let removable = h.pins[h.selected - home.TOOLS.len()].removable
+    let tall: f32 = if removable { 198.0 } else { 137.0 }
+    let x = std.f32.clamp(p.x + p.w / 2.0 - 141.0, 0.0, 998.0)
+    let look = v.style(ui.Style { bg: .Some(rgb(PANEL)), radius: 23.0, border_w: 1.0, border: .Some(rgb(0x3d3947)) })
+    v.col("options", at(home.Place { x, y: p.y - 18.0 - tall, w: 282.0, h: tall })) { mut v => v.stack("panel", sized(282.0, tall, look)) { mut v =>
+        let y: f32 = 10.0
+        for (i, action, label, icon) in [(0u64, home.Action.AppInfo, "App info", INFO), (1, home.Action.Unpin, "Unpin from home", PIN), (2, home.Action.Uninstall, "Uninstall", TRASH)] {
+            if action is .Uninstall && !removable { break }
+            let on = own.action == action
+            let ink = rgb(if on { DARK } else if action is .Uninstall { 0xffa7ac } else { LIGHT })
+            let fill = v.style(ui.Style { bg: .Some(if on { rgb(LIGHT) } else { ui.Color.clear() }), radius: 13.0 })
+            v.col_at("option", i, at(home.Place { x: 10.0, y, w: 262.0, h: 56.0 })) { mut v => v.stack("row", sized(262.0, 56.0, fill)) { mut v =>
+                words(mut v, label, home.Place { x: 56.0, y: 0.0, w: 200.0, h: 56.0 }, 20.0, INTER, ink, .Left)
+                symbol(mut v, icon, 17.0, 16.5, 23.0, ink)
+            } }
+            y += 61.0
+        }
+    } }
+}
+
+fn clock(mut v: ui.View<Msg>, h: home.Home) {
+    let shade = ui.Color.from_rgb(0, 0.47)
+    let w = v.measure_text(h.time, ui.Font.sized(25.0, INTER))
+    for (dy, late, early) in [(2.0f32, shade, shade), (0.0, rgb(LIGHT), rgb(0xececf0))] {
+        words(mut v, h.time, home.Place { x: 72.0, y: 49.0 + dy, w: 1136.0, h: 34.0 }, 25.0, INTER, late, .Right)
+        words(mut v, h.date, home.Place { x: 72.0, y: 49.0 + dy, w: 1114.0 - w, h: 34.0 }, 19.0, INTER, early, .Right)
+    }
+}
+
+fn draw(h: home.Home, mut v: ui.View<Msg>) {
+    let stage = v.style(ui.Style { bg: .Some(rgb(0x09090b)), tab_stop: .Stop, focus_look: .Edge, clip_children: true })
+    v.stack("home", ui.Box { w: .Fill, h: .Fill, style: stage }) { mut v =>
+        if h.wallpaper != 0 { v.image("wallpaper", ui.Size { w: 1280.0, h: 720.0 }, ui.ImageId { raw: h.wallpaper }) }
+        v.stack("clock", ui.Box { w: .Fill, h: .Fill }) { mut v => clock(mut v, h) }
+        // Whole points, so a row that is settling is not drawn again for a move nobody can see.
+        let scroll = std.f32.round(v.spring("scroll", h.scroll, ui.motion.SWIFT))
+        let row = v.style(ui.Style { clip_children: true })
+        // Long rows stay inside the screen margins, with room for the selected tile to grow.
+        let (left, wide) = if home.scrolls(h.pins.len()) { (56.0f32, 1168.0f32) } else { (0.0f32, 1280.0f32) }
+        v.col("apps", at(home.Place { x: left, y: 0.0, w: wide, h: 720.0 })) { mut v => v.stack("row", sized(wide, 720.0, row)) { mut v =>
+            let chosen = h.selected - std.num.min(h.selected, home.TOOLS.len())
+            for i in 0..h.pins.len() { if h.selected < home.TOOLS.len() || i != chosen { tile(mut v, h, i, scroll + left) } }
+            // The selected tile grows over its neighbours.
+            if h.selected >= home.TOOLS.len() { tile(mut v, h, chosen, scroll + left) }
+        } }
+        for i in 0..home.TOOLS.len() { tool(mut v, h, i) }
+        if h.edit is .Some(own) { menu(mut v, h, own) }
+    }
+    v.on_input { move e => match e.kind {
+        .Key { key, repeat } => .Send(Msg.Key { key, repeat })
+        .KeyUp { key } => .Send(Msg.KeyUp { key })
+        _ => .Pass
+    } }
+}

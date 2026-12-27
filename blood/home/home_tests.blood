@@ -1,0 +1,72 @@
+namespace home
+
+fn sample(n: u64) -> Home {
+    let h = Home {}
+    h.set_pins([Pin { pkg: "app$i", label: "App $i", removable: i != 1 } for i in 0..n])
+    h
+}
+fn names(h: Home) -> str { std.text.join([p.pkg.clone() for p in h.pins], " ") }
+
+test "the remote moves between apps and the buttons below them" {
+    let h = sample(4)
+    assert h.selected == 4
+    let _ = h.key(.Left, false, 1)
+    assert h.selected == 4
+    let _ = h.key(.Right, false, 1)
+    assert h.selected == 5
+    let _ = h.key(.Down, false, 1)
+    assert h.selected == 1
+    let _ = h.key(.Up, false, 1)
+    assert h.selected == 5
+}
+
+test "a tap opens an app and a hold picks it up without opening it" {
+    let h = sample(3)
+    let _ = h.key(.Enter, false, 1000)
+    assert h.release(.Enter, 2000) == .Some(.Launch { slot: 4 })
+    let _ = h.key(.Enter, false, 1000)
+    assert h.hold(500_001_000)
+    assert h.edit.is_some()
+    assert h.release(.Enter, 500_002_000).is_none()
+}
+
+test "moving a held app saves on ok and goes back on back" {
+    let h = sample(3)
+    h.pick_up()
+    let _ = h.key(.Right, false, 1)
+    assert names(h) == "app1 app0 app2"
+    let _ = h.key(.Escape, false, 1)
+    assert names(h) == "app0 app1 app2" && h.selected == 4
+    h.pick_up()
+    let _ = h.key(.Right, false, 1)
+    assert h.key(.Enter, false, 1) == .Some(.Save)
+    assert names(h) == "app1 app0 app2" && h.selected == 5
+}
+
+test "the held menu goes app info, unpin, uninstall, and skips uninstall for a system app" {
+    let h = sample(3)
+    h.pick_up()
+    let _ = h.key(.Down, false, 1)
+    assert h.key(.Enter, false, 1) == .Some(.AppInfo { pkg: "app0" })
+    h.pick_up()
+    for _ in 0..3u64 { let _ = h.key(.Down, false, 1) }
+    assert h.key(.Enter, false, 1) == .Some(.Uninstall { pkg: "app0" })
+    assert names(h) == "app0 app1 app2"
+    let _ = h.key(.Right, false, 1)
+    h.pick_up()
+    for _ in 0..3u64 { let _ = h.key(.Down, false, 1) }
+    assert h.key(.Enter, false, 1) == .Some(.Save)
+    assert names(h) == "app0 app2"
+}
+
+test "with many apps the selected one always stays inside the screen margins" {
+    let h = sample(14)
+    for key in [ui.KeyIn.Right, ui.KeyIn.Left] {
+        for _ in 0..14u64 {
+            let p = h.place(h.selected)
+            assert p.x >= 71.9 && p.x + p.w <= 1208.1
+            let _ = h.key(key, false, 1)
+        }
+    }
+    assert h.selected == 4
+}

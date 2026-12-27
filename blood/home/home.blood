@@ -1,0 +1,184 @@
+/// What the remote does on Home. Nothing here draws or talks to Android.
+namespace home
+
+pub const TOOLS: [str; 4] = ["HDMI 1", "HDMI 2", "Apps", "Settings"]
+pub const TOOL_WIDTHS: [f32; 4] = [142.0, 146.0, 129.0, 160.0]
+const APPS: u64 = 2
+pub const HOLD_NS: u64 = 500_000_000
+
+@derive(Eq, Copy)
+pub enum Action { Move, AppInfo, Unpin, Uninstall }
+@derive(Copy)
+pub struct Edit { pub original: u64, pub action: Action }
+pub struct Pin { pub pkg: str, pub label: str, pub removable: bool, pub picture: u32 = 0 }
+
+/// What Android is asked to do.
+@derive(Eq)
+pub enum Ask { Launch { slot: u64 }, Save, AppInfo { pkg: str }, Uninstall { pkg: str }, Back }
+
+pub struct Home {
+    pub selected: u64 = 0
+    /// When OK went down on a pin, or 0.
+    pub pressed: u64 = 0
+    pub edit: Option<Edit> = .None
+    pub pins: Vec<Pin> = []
+    pub scroll: f32 = 0.0
+    pub date: str = ""
+    pub time: str = ""
+    pub wallpaper: u32 = 0
+}
+
+/// Left, top, width and height in the 1280 by 720 design.
+@derive(Copy, Eq)
+pub struct Place { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
+
+fn tile_size(pins: u64) -> (f32, f32, f32) { if pins >= 5 { (208.0, 124.0, 24.0) } else { (243.0, 145.0, 23.0) } }
+/// The row shows five tiles between 72 point margins. A longer one scrolls.
+pub fn scrolls(pins: u64) -> bool { pins > 5 }
+
+/// Where pin `i` sits before scrolling.
+pub fn pin_place(pins: u64, i: u64) -> Place {
+    let (w, h, gap) = tile_size(pins)
+    let all = pins.to_f32() * (w + gap) - gap
+    let left = if scrolls(pins) { 72.0 } else { (1280.0 - all) / 2.0 }
+    Place { x: left + i.to_f32() * (w + gap), y: 372.0 + (190.0 - h) / 2.0, w, h }
+}
+pub fn tool_place(i: u64) -> Place {
+    let x: f32 = 330.5
+    for k in 0..i { x += TOOL_WIDTHS[k] + 14.0 }
+    Place { x, y: 578.5, w: TOOL_WIDTHS[i], h: 52.0 }
+}
+fn Home.count(h: Home) -> u64 { TOOLS.len() + h.pins.len() }
+pub fn Home.place(h: Home, i: u64) -> Place {
+    if i < TOOLS.len() { return tool_place(i) }
+    let p = pin_place(h.pins.len(), i - TOOLS.len())
+    Place { x: p.x - h.scroll, ..p }
+}
+
+/// How far `to` is from `from` when moving right, or None when it isn't that way. Turn the places for other directions.
+fn distance(from: Place, to: Place) -> Option<f32> {
+    let (from_end, to_end) = (from.x + from.w, to.x + to.w)
+    let ahead = (to.x + to_end - from.x - from_end) / 2.0
+    if to_end <= from_end + 0.5 || ahead <= 0.5 { return .None }
+    let gap = std.f32.max(0.0, std.f32.max(from.y - to.y - to.h, to.y - from.y - from.h))
+    let shared = std.f32.max(0.0, std.f32.min(from.y + from.h, to.y + to.h) - std.f32.max(from.y, to.y))
+    if to.x < from_end - 0.5 && !(to.x > from.x + 0.5 && (shared > 0.0 || ahead > gap)) { return .None }
+    let along = std.f32.max(0.0, to.x - from_end)
+    let off = std.f32.abs(to.y + to.h / 2.0 - from.y - from.h / 2.0)
+    let overlap = std.f32.min(1.0, shared / std.f32.min(from.h, to.h))
+    .Some(std.f32.sqrt(along * along + 9.0 * gap * gap) + (1.0 - overlap) * 2.0 + off / (off + 100.0))
+}
+fn turn(p: Place, key: ui.KeyIn) -> Place {
+    match key {
+        .Left => Place { x: 0.0 - p.x - p.w, ..p }
+        .Down => Place { x: p.y, y: p.x, w: p.h, h: p.w }
+        .Up => Place { x: 0.0 - p.y - p.h, y: p.x, w: p.h, h: p.w }
+        _ => p
+    }
+}
+fn Home.nearest(h: Home, key: ui.KeyIn) -> Option<u64> {
+    let from = turn(h.place(h.selected), key)
+    let best: Option<u64> = .None
+    let least: f32 = 0.0
+    for i in 0..h.count() {
+        if i == h.selected { continue }
+        if distance(from, turn(h.place(i), key)) is .Some(d) {
+            if best.is_none() || d < least { best = .Some(i); least = d }
+        }
+    }
+    best
+}
+
+/// Scroll only as far as it takes to show the selected pin inside the margins.
+fn Home.reveal(mut h: Home) {
+    let n = h.pins.len()
+    if !scrolls(n) { h.scroll = 0.0; return }
+    if h.selected >= TOOLS.len() {
+        let p = pin_place(n, h.selected - TOOLS.len())
+        h.scroll = std.f32.min(p.x - 72.0, std.f32.max(p.x + p.w - 1208.0, h.scroll))
+    }
+    let last = pin_place(n, n - 1)
+    h.scroll = std.f32.clamp(h.scroll, 0.0, last.x + last.w - 1208.0)
+}
+
+pub fn Home.pick_up(mut h: Home) {
+    h.pressed = 0
+    h.edit = .Some(Edit { original: h.selected - TOOLS.len(), action: .Move })
+}
+/// Picks the pin up once OK has been held long enough.
+pub fn Home.hold(mut h: Home, now: u64) -> bool {
+    if h.pressed == 0 || now - h.pressed < HOLD_NS { return false }
+    h.pick_up()
+    true
+}
+fn Home.move_pin(mut h: Home, to: u64) {
+    let from = h.selected - TOOLS.len()
+    if from == to { return }
+    let pin = h.pins.remove(from) catch { std.NotFound { .. } => return }
+    h.pins.insert(to, move pin) ?? ()
+    h.selected = TOOLS.len() + to
+    h.reveal()
+}
+
+fn Home.edit_key(mut h: Home, own: Edit, key: ui.KeyIn, repeat: bool) -> Option<Ask> {
+    let at = h.selected - TOOLS.len()
+    let removable = h.pins[at].removable
+    let action = own.action
+    match key {
+        .Left | .Right => {
+            action = .Move
+            h.move_pin(if key is .Left { if at == 0 { 0 } else { at - 1 } } else { std.num.min(at + 1, h.pins.len() - 1) })
+        }
+        .Down => { action = match action { .Move => .AppInfo, .AppInfo => .Unpin, _ => if removable { .Uninstall } else { .Unpin } } }
+        .Up => { action = match action { .Uninstall => .Unpin, .Unpin => .AppInfo, _ => .Move } }
+        .Escape => { h.edit = .None; h.move_pin(own.original); return .None }
+        .Enter => {
+            if repeat { return .None }
+            h.edit = .None
+            let pkg = h.pins[at].pkg.clone()
+            match action {
+                .Move => return .Some(.Save)
+                .Unpin => {
+                    let _ = try h.pins.remove(at)
+                    h.selected = if h.pins.len() == 0 { APPS } else { TOOLS.len() + std.num.min(own.original, h.pins.len() - 1) }
+                    h.reveal()
+                    return .Some(.Save)
+                }
+                .AppInfo => { h.move_pin(own.original); return .Some(.AppInfo { pkg }) }
+                .Uninstall => { h.move_pin(own.original); return .Some(.Uninstall { pkg }) }
+            }
+        }
+        _ => {}
+    }
+    h.edit = .Some(Edit { original: own.original, action })
+    .None
+}
+
+pub fn Home.key(mut h: Home, key: ui.KeyIn, repeat: bool, now: u64) -> Option<Ask> {
+    if h.edit is .Some(own) { return h.edit_key(own, key, repeat) }
+    if !(key is .Enter) {
+        h.pressed = 0
+        if key is .Escape { return .Some(.Back) }
+        if h.nearest(key) is .Some(i) { h.selected = i; h.reveal() }
+        return .None
+    }
+    if h.selected < TOOLS.len() { return if repeat { .None } else { .Some(.Launch { slot: h.selected }) } }
+    // Android sends its first repeat at the system's long press time. Remotes without repeats use the timer.
+    if !repeat { h.pressed = now } else if h.pressed != 0 { h.pick_up() }
+    .None
+}
+pub fn Home.release(mut h: Home, key: ui.KeyIn, now: u64) -> Option<Ask> {
+    if !(key is .Enter) || h.pressed == 0 || h.hold(now) { return .None }
+    h.pressed = 0
+    .Some(.Launch { slot: h.selected })
+}
+
+/// Takes the pins Android lists, keeping the selection where it was when it still can.
+pub fn Home.set_pins(mut h: Home, move pins: Vec<Pin>) {
+    let first = h.pins.len() == 0
+    h.pressed = 0
+    h.edit = .None
+    h.pins = move pins
+    if first || h.selected >= h.count() { h.selected = if h.pins.len() == 0 { APPS } else { TOOLS.len() } }
+    h.reveal()
+}

@@ -18,3 +18,14 @@ ART_DIR=/path/to/wallpapers ./build.sh
 ```
 
 Produces `target/nako-launcher-debug.apk` for Android TV (Android 11+, `armeabi-v7a`). Requires Rust (`armv7-linux-androideabi`), JDK 21, Kotlin 2.2, Android SDK (API 36), and Python with Pillow.
+
+### Blood build (opt-in)
+
+`blood/` holds the same Home drawn in Blood with [Nako Native](https://github.com/QuillDev/nako-native). It is a separate app, `bot.nako.launcher.blood`, so it installs beside the default one and keeps its own pins.
+
+```sh
+git submodule update --init --recursive
+BLOOD=/path/to/blood ART_DIR=/path/to/wallpapers ./blood/build.sh
+```
+
+Produces `target/nako-launcher-blood-debug.apk`. `BLOOD` must point to a compiler with the `android-armv7` target. The released Blood 0.0.24 does not have it, so this needs a patched compiler for now.
