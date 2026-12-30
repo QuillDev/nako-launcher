@@ -33,5 +33,5 @@ Workspace {
         "native/renderer/metal",
         "native/renderer/metal_frame"
     ]
-    toolchain: "0.0.24"
+    toolchain: "0.0.27"
 }
