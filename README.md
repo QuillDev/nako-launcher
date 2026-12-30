@@ -28,4 +28,4 @@ git submodule update --init --recursive
 BLOOD=/path/to/blood ART_DIR=/path/to/wallpapers ./blood/build.sh
 ```
 
-Produces `target/nako-launcher-blood-debug.apk`. `BLOOD` must point to a compiler with the `android-armv7` target. The released Blood 0.0.24 does not have it, so this needs a patched compiler for now.
+Produces `target/nako-launcher-blood-debug.apk`. `BLOOD` must point to Blood 0.0.27 patched with the `android-armv7` target. The official release supports only arm64 on Android.
