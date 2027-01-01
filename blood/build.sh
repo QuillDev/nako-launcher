@@ -22,7 +22,7 @@ ANDROID_NDK_HOME=$ndk bash native/android-view/armv7/build.sh launcher "$work/ap
 "$tools/aapt2" link -I "$jar" --manifest android/AndroidManifest.xml \
     --rename-manifest-package bot.nako.launcher.blood --java "$work/java" -A "$work/assets" -o "$work/base.apk" "$work/res.zip"
 javac --release 11 -cp "$jar" -d "$work/res-classes" "$work/java/bot/nako/launcher/R.java" \
-    native/android-view/src/moe/quill/nativeui/*.java
+    native/platform/android/view/src/moe/quill/nativeui/*.java
 jar cf "$work/res.jar" -C "$work/res-classes" .
 
 compiler=$(readlink -f "$(command -v kotlinc)")
